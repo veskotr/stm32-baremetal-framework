@@ -81,3 +81,17 @@ After regenerating either board in CubeMX, rerun the sync command for that board
 The Python test lane copies both reference boards to temporary directories,
 runs sync twice for each, and verifies that the generator-owned manifest,
 capability header, and glue source are byte-identical after the second run.
+
+### GPIO zero and grouped EXTI inputs
+
+Pin zero is valid in GPIO roles (for example sensor CS `PB0`). STM32G0 GPIO
+interrupts use the HAL rising/falling callback hooks; the framework bridges both
+to the same registered GPIO callback table used by the STM32F1 callback hook.
+Named inputs on PB5 through PB9 share `EXTI4_15_IRQHandler`; generated glue visits
+each configured pin, allowing the HAL to dispatch all simultaneously pending
+lines. CubeMX still owns the pin's edge/EXTI routing configuration.
+
+When CubeMX already defines a role's IRQ handler in its C sources, HSS keeps
+that definition and does not generate a competing shim. This detection uses the
+function definition, so CubeMX pin labels such as `MAX31865_DRDY_1_Pin` are valid.
+Ensure CubeMX's grouped handler services every pin configured in that IRQ group.

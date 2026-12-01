@@ -53,3 +53,16 @@ hss_add_host_integration_test(hss_watchdog_wwdg_role_host_tests
         LIBRARIES
         hss_board_host_watchdog_wwdg
 )
+
+foreach(DE_MODE IN ITEMS 0 1)
+    hss_add_host_integration_test(hss_modbus_uart_de_${DE_MODE}_host_tests
+            SOURCES
+            integration/test_hss_modbus_uart_host.c
+            ${HSS_FRAMEWORK_ROOT}/board/src/modbus_uart.c
+            INCLUDE_DIRS
+            ${HSS_FRAMEWORK_ROOT}/tests/support/modbus_uart_fakes
+            ${HSS_FRAMEWORK_ROOT}/board/include
+            ${HSS_FRAMEWORK_ROOT}/hal/include
+            DEFINITIONS HSS_BOARD_MODBUS_RS485_HARDWARE_DE=${DE_MODE}
+    )
+endforeach()

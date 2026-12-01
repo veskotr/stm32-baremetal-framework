@@ -6,6 +6,8 @@ find_program(HSS_OPENOCD openocd)
 find_program(HSS_GDB NAMES arm-none-eabi-gdb gdb-multiarch)
 
 set(HSS_OPENOCD_TRANSPORT "swd" CACHE STRING "OpenOCD transport")
+set(HSS_OPENOCD_SPEED_KHZ "" CACHE STRING "Override board OpenOCD adapter speed in kHz (empty uses board/default)")
+set(HSS_OPENOCD_RESET_CONFIG "" CACHE STRING "Override board OpenOCD reset_config (empty uses board/target default)")
 set(HSS_VSCODE_BUILD_TYPE "Debug" CACHE STRING "Build type used by generated VS Code configure tasks")
 set(HSS_BOARD_PATHS "" CACHE STRING "Semicolon-separated directories containing HSS board folders")
 set(HSS_CONFIG_PROFILES "" CACHE STRING "Semicolon-separated HSS config profiles")
@@ -156,7 +158,7 @@ endfunction()
 function(hss_parse_gpio_pin ROLE_NAME PIN_NAME OUT_PORT_LETTER OUT_PIN_NUMBER)
     string(TOUPPER "${PIN_NAME}" NORMALIZED_PIN_NAME)
     string(REGEX MATCH "^P([A-Z])([0-9]+)$" _ "${NORMALIZED_PIN_NAME}")
-    if (NOT CMAKE_MATCH_1 OR NOT CMAKE_MATCH_2)
+    if ("${CMAKE_MATCH_1}" STREQUAL "" OR "${CMAKE_MATCH_2}" STREQUAL "")
         message(FATAL_ERROR "${ROLE_NAME} must use a pin name like PA3, got '${PIN_NAME}'")
     endif()
 
@@ -209,7 +211,7 @@ function(hss_write_board_roles_header BOARD_TARGET_SUFFIX OUT_INCLUDE_DIR OUT_IR
     if (DEFINED BOARD_ROLE_STATUS_LED)
         string(TOUPPER "${BOARD_ROLE_STATUS_LED}" STATUS_LED_PIN_NAME)
         string(REGEX MATCH "^P([A-Z])([0-9]+)$" _ "${STATUS_LED_PIN_NAME}")
-        if (NOT CMAKE_MATCH_1 OR NOT CMAKE_MATCH_2)
+        if ("${CMAKE_MATCH_1}" STREQUAL "" OR "${CMAKE_MATCH_2}" STREQUAL "")
             message(FATAL_ERROR
                     "BOARD_ROLE_STATUS_LED must use a pin name like PC13, got '${BOARD_ROLE_STATUS_LED}'")
         endif()
@@ -300,7 +302,7 @@ function(hss_write_board_roles_header BOARD_TARGET_SUFFIX OUT_INCLUDE_DIR OUT_IR
         if (DEFINED BOARD_ROLE_MODBUS_RS485_DE)
             string(TOUPPER "${BOARD_ROLE_MODBUS_RS485_DE}" MODBUS_RS485_DE_PIN_NAME)
             string(REGEX MATCH "^P([A-Z])([0-9]+)$" _ "${MODBUS_RS485_DE_PIN_NAME}")
-            if (NOT CMAKE_MATCH_1 OR NOT CMAKE_MATCH_2)
+            if ("${CMAKE_MATCH_1}" STREQUAL "" OR "${CMAKE_MATCH_2}" STREQUAL "")
                 message(FATAL_ERROR
                         "BOARD_ROLE_MODBUS_RS485_DE must use a pin name like PA8, got '${BOARD_ROLE_MODBUS_RS485_DE}'")
             endif()
@@ -351,7 +353,7 @@ ${MODBUS_RS485_DEFINES}")
         if (DEFINED BOARD_ROLE_SENSOR_CS)
             string(TOUPPER "${BOARD_ROLE_SENSOR_CS}" SENSOR_CS_PIN_NAME)
             string(REGEX MATCH "^P([A-Z])([0-9]+)$" _ "${SENSOR_CS_PIN_NAME}")
-            if (NOT CMAKE_MATCH_1 OR NOT CMAKE_MATCH_2)
+            if ("${CMAKE_MATCH_1}" STREQUAL "" OR "${CMAKE_MATCH_2}" STREQUAL "")
                 message(FATAL_ERROR
                         "BOARD_ROLE_SENSOR_CS must use a pin name like PA4, got '${BOARD_ROLE_SENSOR_CS}'")
             endif()
@@ -496,7 +498,7 @@ ${SENSOR_CS_DEFINES}${SENSOR_SPI_CONFIG_DEFINES}")
 
             set(EXTI_ACTIVE_LOW 0)
             set(EXTI_ACTIVE_LOW_VAR "${HSS_VAR}_ACTIVE_LOW")
-            if (DEFINED ${EXTI_ACTIVE_LOW_VAR} AND ${${EXTI_ACTIVE_LOW_VAR}})
+            if (${EXTI_ACTIVE_LOW_VAR})
                 set(EXTI_ACTIVE_LOW 1)
             endif()
 
@@ -564,6 +566,24 @@ ${SENSOR_CS_DEFINES}${SENSOR_SPI_CONFIG_DEFINES}")
     if (EXTI_ROLE_COUNT GREATER 0)
         set(IRQ_FUNCTIONS "")
         foreach(EXTI_HANDLER IN LISTS EXTI_HANDLER_NAMES)
+            # CubeMX may already own this ISR and refer to user pin labels.
+            # Detect its function definition, not HAL call arguments; startup
+            # assembly weak aliases are deliberately not considered owners.
+            set(EXTI_HANDLER_EXISTS OFF)
+            foreach(CORE_SOURCE IN LISTS BOARD_CORE_SOURCES BOARD_GLUE_SOURCES)
+                if (EXISTS "${CORE_SOURCE}")
+                    file(READ "${CORE_SOURCE}" CORE_CONTENT)
+                    string(REGEX REPLACE "/\\*([^*]|\\*+[^*/])*\\*+/" "" CORE_CONTENT "${CORE_CONTENT}")
+                    string(REGEX REPLACE "//[^\n\r]*" "" CORE_CONTENT "${CORE_CONTENT}")
+                    if (CORE_CONTENT MATCHES "void[ \t\r\n]+${EXTI_HANDLER}[ \t\r\n]*\\([^)]*\\)[ \t\r\n]*\\{")
+                        set(EXTI_HANDLER_EXISTS ON)
+                        break()
+                    endif()
+                endif()
+            endforeach()
+            if (EXTI_HANDLER_EXISTS)
+                continue()
+            endif()
             string(APPEND IRQ_FUNCTIONS "void ${EXTI_HANDLER}(void)\n{\n")
             foreach(EXTI_PIN IN LISTS EXTI_HANDLER_PINS_${EXTI_HANDLER})
                 if (NOT EXTI_PIN STREQUAL "")
@@ -865,6 +885,8 @@ function(hss_register_board BOARD_NAME)
             HSS_OPENOCD_INTERFACE "${BOARD_OPENOCD_INTERFACE}"
             HSS_OPENOCD_TARGET "${BOARD_OPENOCD_TARGET}"
             HSS_OPENOCD_TRANSPORT "${BOARD_OPENOCD_TRANSPORT}"
+            HSS_OPENOCD_SPEED_KHZ "${BOARD_OPENOCD_SPEED_KHZ}"
+            HSS_OPENOCD_RESET_CONFIG "${BOARD_OPENOCD_RESET_CONFIG}"
             HSS_CPU_FLAGS "${BOARD_CPU_FLAGS}"
     )
 
@@ -1037,6 +1059,32 @@ function(hss_add_firmware TARGET_NAME)
     endif()
 endfunction()
 
+# Keep probe and recovery settings identical across command-line and editor workflows.
+function(hss_openocd_settings BOARD_TARGET)
+    get_target_property(SPEED_KHZ "${BOARD_TARGET}" HSS_OPENOCD_SPEED_KHZ)
+    if (NOT "${HSS_OPENOCD_SPEED_KHZ}" STREQUAL "")
+        set(SPEED_KHZ "${HSS_OPENOCD_SPEED_KHZ}")
+    elseif ("${SPEED_KHZ}" STREQUAL "" OR "${SPEED_KHZ}" MATCHES "-NOTFOUND$")
+        set(SPEED_KHZ 1000)
+    endif()
+    if (NOT SPEED_KHZ MATCHES "^[1-9][0-9]*$")
+        message(FATAL_ERROR "OpenOCD adapter speed must be a positive number of kHz")
+    endif()
+    get_target_property(RESET_CONFIG "${BOARD_TARGET}" HSS_OPENOCD_RESET_CONFIG)
+    if (HSS_OPENOCD_RESET_CONFIG)
+        set(RESET_CONFIG "${HSS_OPENOCD_RESET_CONFIG}")
+    elseif (NOT RESET_CONFIG)
+        set(RESET_CONFIG "")
+    endif()
+    set(SETUP_ARGS -c "adapter speed ${SPEED_KHZ}")
+    if (RESET_CONFIG)
+        list(APPEND SETUP_ARGS -c "reset_config ${RESET_CONFIG}")
+    endif()
+    set(OPENOCD_SPEED_KHZ "${SPEED_KHZ}" PARENT_SCOPE)
+    set(OPENOCD_RESET_CONFIG "${RESET_CONFIG}" PARENT_SCOPE)
+    set(OPENOCD_SETUP_ARGS "${SETUP_ARGS}" PARENT_SCOPE)
+endfunction()
+
 function(hss_add_flash_target TARGET_NAME)
     if (NOT HSS_OPENOCD)
         message(WARNING "openocd not found; flash_${TARGET_NAME} target will not be available")
@@ -1044,6 +1092,7 @@ function(hss_add_flash_target TARGET_NAME)
     endif()
 
     get_target_property(BOARD_TARGET "${TARGET_NAME}" HSS_BOARD_TARGET)
+    hss_openocd_settings("${BOARD_TARGET}")
     get_target_property(OPENOCD_INTERFACE "${BOARD_TARGET}" HSS_OPENOCD_INTERFACE)
     get_target_property(OPENOCD_TARGET "${BOARD_TARGET}" HSS_OPENOCD_TARGET)
     get_target_property(OPENOCD_TRANSPORT "${BOARD_TARGET}" HSS_OPENOCD_TRANSPORT)
@@ -1054,8 +1103,9 @@ function(hss_add_flash_target TARGET_NAME)
     add_custom_target("flash_${TARGET_NAME}"
             COMMAND "${HSS_OPENOCD}"
             -f "${OPENOCD_INTERFACE}"
-            -f "${OPENOCD_TARGET}"
             -c "transport select ${OPENOCD_TRANSPORT}"
+            -f "${OPENOCD_TARGET}"
+            ${OPENOCD_SETUP_ARGS}
             -c "init"
             -c "reset halt"
             -c "program $<TARGET_FILE:${TARGET_NAME}> verify"
@@ -1074,6 +1124,7 @@ function(hss_add_openocd_target TARGET_NAME)
     endif()
 
     get_target_property(BOARD_TARGET "${TARGET_NAME}" HSS_BOARD_TARGET)
+    hss_openocd_settings("${BOARD_TARGET}")
     get_target_property(OPENOCD_INTERFACE "${BOARD_TARGET}" HSS_OPENOCD_INTERFACE)
     get_target_property(OPENOCD_TARGET "${BOARD_TARGET}" HSS_OPENOCD_TARGET)
     get_target_property(OPENOCD_TRANSPORT "${BOARD_TARGET}" HSS_OPENOCD_TRANSPORT)
@@ -1084,8 +1135,9 @@ function(hss_add_openocd_target TARGET_NAME)
     add_custom_target("openocd_${TARGET_NAME}"
             COMMAND "${HSS_OPENOCD}"
             -f "${OPENOCD_INTERFACE}"
-            -f "${OPENOCD_TARGET}"
             -c "transport select ${OPENOCD_TRANSPORT}"
+            -f "${OPENOCD_TARGET}"
+            ${OPENOCD_SETUP_ARGS}
             -c "gdb_port 3333"
             -c "init"
             -c "reset halt"
@@ -1105,6 +1157,7 @@ function(hss_add_vscode_target TARGET_NAME)
 
     get_target_property(BOARD_TARGET "${TARGET_NAME}" HSS_BOARD_TARGET)
     get_target_property(BOARD_NAME "${BOARD_TARGET}" HSS_BOARD_NAME)
+    hss_openocd_settings("${BOARD_TARGET}")
     get_target_property(OPENOCD_INTERFACE "${BOARD_TARGET}" HSS_OPENOCD_INTERFACE)
     get_target_property(OPENOCD_TARGET "${BOARD_TARGET}" HSS_OPENOCD_TARGET)
     get_target_property(OPENOCD_TRANSPORT "${BOARD_TARGET}" HSS_OPENOCD_TRANSPORT)
@@ -1144,6 +1197,8 @@ function(hss_add_vscode_target TARGET_NAME)
             "--openocd-interface=${OPENOCD_INTERFACE}"
             "--openocd-target=${OPENOCD_TARGET}"
             "--openocd-transport=${OPENOCD_TRANSPORT}"
+            "--openocd-speed-khz=${OPENOCD_SPEED_KHZ}"
+            "--openocd-reset-config=${OPENOCD_RESET_CONFIG}"
             "--gdb=${GDB_PATH}"
             COMMENT "Generating VS Code tasks and launch config for ${TARGET_NAME}"
             VERBATIM
@@ -1166,6 +1221,7 @@ function(hss_generate_vscode TARGET_NAME)
     endif()
 
     get_target_property(BOARD_NAME "${BOARD_TARGET}" HSS_BOARD_NAME)
+    hss_openocd_settings("${BOARD_TARGET}")
     get_target_property(OPENOCD_INTERFACE "${BOARD_TARGET}" HSS_OPENOCD_INTERFACE)
     get_target_property(OPENOCD_TARGET "${BOARD_TARGET}" HSS_OPENOCD_TARGET)
     get_target_property(OPENOCD_TRANSPORT "${BOARD_TARGET}" HSS_OPENOCD_TRANSPORT)
@@ -1221,6 +1277,8 @@ function(hss_generate_vscode TARGET_NAME)
             "--openocd-interface=${OPENOCD_INTERFACE}"
             "--openocd-target=${OPENOCD_TARGET}"
             "--openocd-transport=${OPENOCD_TRANSPORT}"
+            "--openocd-speed-khz=${OPENOCD_SPEED_KHZ}"
+            "--openocd-reset-config=${OPENOCD_RESET_CONFIG}"
             "--gdb=${GDB_PATH}"
             RESULT_VARIABLE HSS_VSCODE_RESULT
     )

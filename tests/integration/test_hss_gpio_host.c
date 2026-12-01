@@ -77,10 +77,27 @@ static void gpio_interrupt_rejects_invalid_pins(void)
     TEST_ASSERT_EQUAL(HSS_INVALID_ARGUMENT, hss_gpio_dispatch_interrupt(0U));
 }
 
+void HAL_GPIO_EXTI_Rising_Callback(uint16_t pin);
+void HAL_GPIO_EXTI_Falling_Callback(uint16_t pin);
+
+static void gpio_g0_edge_callbacks_dispatch_registered_input(void)
+{
+    int context = 7;
+    reset_callback_state();
+    TEST_ASSERT_EQUAL(HSS_OK, hss_gpio_register_interrupt(GPIO_PIN_5, record_interrupt, &context));
+    HAL_GPIO_EXTI_Falling_Callback(GPIO_PIN_5);
+    HAL_GPIO_EXTI_Rising_Callback(GPIO_PIN_5);
+    TEST_ASSERT_EQUAL_INT(2, callback_count);
+    TEST_ASSERT_EQUAL_UINT16(GPIO_PIN_5, callback_pin);
+    TEST_ASSERT_TRUE(callback_context == &context);
+    (void)hss_gpio_unregister_interrupt(GPIO_PIN_5);
+}
+
 int main(void)
 {
     hss_host_fakes_reset();
     UNITY_BEGIN();
+    RUN_TEST(gpio_g0_edge_callbacks_dispatch_registered_input);
     RUN_TEST(gpio_rejects_invalid_arguments);
     RUN_TEST(gpio_fake_records_read_write_and_toggle_state);
     RUN_TEST(gpio_interrupt_dispatch_invokes_registered_callback);

@@ -104,8 +104,16 @@ def make_launch_config(args: argparse.Namespace) -> dict[str, Any]:
         "servertype": "openocd",
         "serverpath": args.openocd,
         "gdbPath": args.gdb,
-        "configFiles": [args.openocd_interface, args.openocd_target],
-        "serverArgs": ["-c", f"transport select {args.openocd_transport}"],
+        # Cortex-Debug appends serverArgs after configFiles, which is too late
+        # to choose the transport used while the target script is evaluated.
+        "openOCDPreConfigLaunchCommands": [
+            f"source [find {{{args.openocd_interface}}}]",
+            f"transport select {args.openocd_transport}",
+        ],
+        "configFiles": [args.openocd_target],
+        "openOCDLaunchCommands": [f"adapter speed {args.openocd_speed_khz}"] + (
+            [f"reset_config {args.openocd_reset_config}"] if args.openocd_reset_config else []
+        ),
         "runToEntryPoint": "main",
         "preLaunchTask": f"{HSS_PREFIX} build {args.target}",
         "postLaunchCommands": ["monitor reset halt"],
@@ -152,6 +160,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--openocd-interface", required=True)
     parser.add_argument("--openocd-target", required=True)
     parser.add_argument("--openocd-transport", default="swd")
+    parser.add_argument("--openocd-speed-khz", type=int, default=1000)
+    parser.add_argument("--openocd-reset-config", default="")
     parser.add_argument("--gdb", default="arm-none-eabi-gdb")
     return parser.parse_args()
 

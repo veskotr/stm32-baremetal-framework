@@ -449,3 +449,9 @@ cmake -S examples/stm32g0_minimal \
   -DCMAKE_BUILD_TYPE=Debug
 cmake --build build/examples/stm32g0_minimal
 ```
+
+Hardware RS485 DE roles retain CubeMX's DE polarity and assertion/deassertion
+timing across `hss_modbus_uart_configure()` baud/parity changes. The framework
+captures those settings before HAL peripheral deinitialization and reinitializes
+using `HAL_RS485Ex_Init()` when `BOARD_ROLE_MODBUS_RS485_MODE` is `hardware`.
+Manual-DE and plain-UART roles continue to use normal UART initialization.

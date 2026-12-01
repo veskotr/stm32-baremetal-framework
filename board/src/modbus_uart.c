@@ -81,6 +81,15 @@ hss_result_t hss_modbus_uart_configure(uint32_t baudrate,
     }
 
     UART_HandleTypeDef *uart = &HSS_BOARD_MODBUS_UART_HANDLE;
+#if HSS_BOARD_MODBUS_RS485_HARDWARE_DE
+    /* DeInit clears the peripheral registers. Retain CubeMX's DE polarity
+     * and timing so changing baud/parity cannot silently disable RS485 TX. */
+    const uint32_t de_polarity = uart->Instance->CR3 & USART_CR3_DEP;
+    const uint32_t de_assertion =
+        (uart->Instance->CR1 & USART_CR1_DEAT) >> UART_CR1_DEAT_ADDRESS_LSB_POS;
+    const uint32_t de_deassertion =
+        (uart->Instance->CR1 & USART_CR1_DEDT) >> UART_CR1_DEDT_ADDRESS_LSB_POS;
+#endif
 
     (void)HAL_UART_Abort(uart);
     if (HAL_UART_DeInit(uart) != HAL_OK)
@@ -114,7 +123,12 @@ hss_result_t hss_modbus_uart_configure(uint32_t baudrate,
     g_modbus_uart_rx_irq_enabled = false;
     g_modbus_uart_tx_irq_enabled = false;
 
+#if HSS_BOARD_MODBUS_RS485_HARDWARE_DE
+    return hss_result_from_hal_status(
+        HAL_RS485Ex_Init(uart, de_polarity, de_assertion, de_deassertion));
+#else
     return hss_result_from_hal_status(HAL_UART_Init(uart));
+#endif
 #else
     (void)baudrate;
     (void)data_bits;
