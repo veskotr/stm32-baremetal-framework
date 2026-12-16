@@ -50,6 +50,10 @@ Reusable components should link only the narrowest target they use:
 `hss_common`, `hss_hal`, `hss_board`, `hss_max31865`, or `hss_freemodbus`.
 There is no aggregate framework, driver, or protocol target.
 
+Pass `BUILD_ONLY` to `hss_add_firmware()` to use HSS board sync, builds and
+artifact generation with a project's existing programming and debugging
+workflow. `BUILD_ONLY` and `GENERATE_VSCODE` are mutually exclusive.
+
 Submodule/copied dependency fallback:
 
 ```cmake

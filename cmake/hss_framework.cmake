@@ -918,7 +918,7 @@ endfunction()
 
 function(hss_add_firmware TARGET_NAME)
     cmake_parse_arguments(ARG
-            "GENERATE_VSCODE"
+            "GENERATE_VSCODE;BUILD_ONLY"
             "BOARD;CONFIG"
             "SOURCES;PROFILES;OPTIONAL_PROFILES;PROFILE_FILES"
             ${ARGN}
@@ -1051,11 +1051,16 @@ function(hss_add_firmware TARGET_NAME)
         message(WARNING "arm-none-eabi-size not found; firmware size will not be reported")
     endif()
 
-    hss_add_flash_target("${TARGET_NAME}")
-    hss_add_openocd_target("${TARGET_NAME}")
-    hss_add_vscode_target("${TARGET_NAME}")
-    if (ARG_GENERATE_VSCODE)
-        hss_generate_vscode("${TARGET_NAME}")
+    if (ARG_GENERATE_VSCODE AND ARG_BUILD_ONLY)
+        message(FATAL_ERROR "hss_add_firmware(${TARGET_NAME}) cannot combine GENERATE_VSCODE and BUILD_ONLY")
+    endif()
+    if (NOT ARG_BUILD_ONLY)
+        hss_add_flash_target("${TARGET_NAME}")
+        hss_add_openocd_target("${TARGET_NAME}")
+        hss_add_vscode_target("${TARGET_NAME}")
+        if (ARG_GENERATE_VSCODE)
+            hss_generate_vscode("${TARGET_NAME}")
+        endif()
     endif()
 endfunction()
 

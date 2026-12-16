@@ -32,6 +32,16 @@ Application repositories should keep board directories outside the framework tre
 
 ## Sync Flow
 
+Existing applications can retain a CubeMX `main()` in `Core/Src/main.c`.
+Sync preserves that startup path and leaves the CubeMX C and header files
+untouched in this layout. Use explicit HAL helpers after normal startup.
+Board conveniences that rely on HSS startup hooks need application integration.
+
+HSS selects the unique `*_FLASH.ld` when CubeMX emits flash and RAM linker
+scripts. STM32H5 Cortex-M33 builds use FPv5 single-precision hard-float flags.
+STM32H5 debug metadata uses ST-LINK direct SWD and requires OpenOCD with
+`target/stm32h5x.cfg`.
+
 After creating or regenerating a CubeMX project, run the CMake sync target:
 
 ```sh
