@@ -23,6 +23,7 @@ Use these settings for board projects that will be consumed by the framework:
 
 - Toolchain: `Makefile`
 - Generate under root: disabled
+- Application Structure: `Advanced` when offered, so sources and headers go into `Core/Src` and `Core/Inc`
 - Generate peripheral initialization as separate `.c/.h` files: enabled
 - Keep user code: enabled
 - Do not generate `main()`: enabled
@@ -41,6 +42,25 @@ HSS selects the unique `*_FLASH.ld` when CubeMX emits flash and RAM linker
 scripts. STM32H5 Cortex-M33 builds use FPv5 single-precision hard-float flags.
 STM32H5 debug metadata uses ST-LINK direct SWD and requires OpenOCD with
 `target/stm32h5x.cfg`.
+
+For the STM32C011J6Mx, select the SO8N part in CubeMX and enable
+**Serial Wire** under **System Core → DEBUG** if you use ST-LINK.
+PA13/SWDIO and PA14/SWCLK occupy package
+pins 7 and 8, respectively. See the [STM32C011 datasheet](https://www.st.com/resource/en/datasheet/stm32c011j6.pdf).
+
+HSS derives the Cortex-M0+ soft-float flags and
+the `STM32C011xx` device define from the CubeMX startup file. The linker
+script supplies the device's 32 KiB of flash and 6 KiB of SRAM.
+For an application-owned `main()`, call `hss_platform_init()` to run the
+generated clock and peripheral init glue. STM32C0 projects that need
+application-specific interrupt hooks must supply those integrations.
+
+The STM32C0 flash and debug targets require an OpenOCD build with
+`target/stm32c0x.cfg` and an `interface/stlink.cfg` that supports direct
+`swd`. If your OpenOCD lacks this support, you can program the generated
+HEX with STM32CubeProgrammer over SWD. See the upstream
+[target script](https://github.com/openocd-org/openocd/blob/master/tcl/target/stm32c0x.cfg)
+and [ST-LINK interface](https://github.com/openocd-org/openocd/blob/master/tcl/interface/stlink.cfg).
 
 After creating or regenerating a CubeMX project, run the CMake sync target:
 
@@ -85,16 +105,17 @@ Current synced boards:
 
 - `examples/boards/blue_pill_temp_transmitter`
 - `examples/boards/stm32g071kb_temp_transmitter`
+- `examples/boards/stm32c011j6_minimal`
 
-After regenerating either board in CubeMX, rerun the sync command for that board and rebuild the matching example.
+After regenerating a board in CubeMX, rerun the sync command for that board and rebuild the matching example.
 
-The Python test lane copies both reference boards to temporary directories,
+The Python test lane copies the reference boards to temporary directories,
 runs sync twice for each, and verifies that the generator-owned manifest,
 capability header, and glue source are byte-identical after the second run.
 
 ### GPIO zero and grouped EXTI inputs
 
-Pin zero is valid in GPIO roles (for example sensor CS `PB0`). STM32G0 GPIO
+Pin zero is valid in GPIO roles (for example sensor CS `PB0`). STM32C0 and STM32G0 GPIO
 interrupts use the HAL rising/falling callback hooks; the framework bridges both
 to the same registered GPIO callback table used by the STM32F1 callback hook.
 Named inputs on PB5 through PB9 share `EXTI4_15_IRQHandler`; generated glue visits

@@ -55,9 +55,11 @@ def sync_board(board_dir: Path) -> None:
     cubemx_main = main_source.is_file() and bool(re.search(
         r"\bint\s+main\s*\([^)]*\)\s*\{", main_source.read_text(encoding="utf-8")
     ))
+    # STM32C0 uses generated startup glue without patching CubeMX sources.
+    use_legacy_hooks = not cubemx_main and family.upper() != "STM32C0"
     board_config = write_board_config(board_dir, values)
     board_glue = write_board_glue(board_dir, values, cubemx_main=cubemx_main)
-    patched = [] if cubemx_main else patch_cubemx_user_code(board_dir, values)
+    patched = patch_cubemx_user_code(board_dir, values) if use_legacy_hooks else []
     manifest = write_manifest(
         board_dir=board_dir,
         values=values,
@@ -73,8 +75,9 @@ def sync_board(board_dir: Path) -> None:
         board_glue=board_glue,
     )
     roles = write_roles(board_dir, values)
-    if not cubemx_main:
+    if use_legacy_hooks:
         validate_cubemx_user_code(board_dir, values)
+    if not cubemx_main:
         board_glue_text = board_glue.read_text(encoding="utf-8")
         for function, _, _ in discover_cubemx_init_functions(board_dir):
             if function != "SystemClock_Config" and f"{function}();" not in board_glue_text:

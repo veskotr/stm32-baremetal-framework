@@ -43,3 +43,6 @@ class BoardSyncIdempotenceTests(unittest.TestCase):
 
     def test_stm32g0_reference_board_sync_is_idempotent(self) -> None:
         self.assert_sync_is_idempotent("stm32g071kb_temp_transmitter")
+
+    def test_stm32c011j6_reference_board_sync_is_idempotent(self) -> None:
+        self.assert_sync_is_idempotent("stm32c011j6_minimal")

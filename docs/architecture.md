@@ -118,6 +118,8 @@ The point of this layer is consistency and reuse, not total abstraction.
 `hss_hal` contains only helpers that operate on explicit STM32 HAL handles or
 small descriptors. It receives STM32 HAL headers from the selected board but
 does not consume generated board roles or board glue.
+The explicit UART helpers can be built with UART disabled in the board's HAL
+configuration. On those boards, valid UART operations return `HSS_NOT_SUPPORTED`.
 
 ### 4. Board convenience layer
 

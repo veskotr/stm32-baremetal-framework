@@ -1,4 +1,6 @@
 #pragma once
+
+#define HAL_UART_MODULE_ENABLED
 #include <stdint.h>
 typedef enum { HAL_OK, HAL_ERROR, HAL_BUSY, HAL_TIMEOUT } HAL_StatusTypeDef;
 typedef struct { uint32_t CR1, CR3, DR; } USART_TypeDef;

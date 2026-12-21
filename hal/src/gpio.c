@@ -112,7 +112,7 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
     (void)hss_gpio_dispatch_interrupt(GPIO_Pin);
 }
 
-/* STM32G0 HAL distinguishes edge callbacks instead of invoking the F1 hook. */
+/* STM32C0 and STM32G0 HAL dispatch rising and falling edges separately. */
 void HAL_GPIO_EXTI_Rising_Callback(uint16_t GPIO_Pin)
 {
     (void)hss_gpio_dispatch_interrupt(GPIO_Pin);

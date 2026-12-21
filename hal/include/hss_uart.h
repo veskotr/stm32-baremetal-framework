@@ -6,6 +6,10 @@
 #include "hss_result.h"
 #include "main.h"
 
+#ifndef HAL_UART_MODULE_ENABLED
+typedef struct __UART_HandleTypeDef UART_HandleTypeDef;
+#endif
+
 typedef struct
 {
     UART_HandleTypeDef *uart;

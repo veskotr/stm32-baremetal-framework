@@ -16,7 +16,12 @@ hss_result_t hss_uart_write(UART_HandleTypeDef *uart,
         return HSS_INVALID_ARGUMENT;
     }
 
+#ifdef HAL_UART_MODULE_ENABLED
     return hss_result_from_hal_status(HAL_UART_Transmit(uart, (uint8_t *)data, length, timeout_ms));
+#else
+    (void)timeout_ms;
+    return HSS_NOT_SUPPORTED;
+#endif
 }
 
 hss_result_t hss_uart_read(UART_HandleTypeDef *uart,
@@ -29,7 +34,12 @@ hss_result_t hss_uart_read(UART_HandleTypeDef *uart,
         return HSS_INVALID_ARGUMENT;
     }
 
+#ifdef HAL_UART_MODULE_ENABLED
     return hss_result_from_hal_status(HAL_UART_Receive(uart, data, length, timeout_ms));
+#else
+    (void)timeout_ms;
+    return HSS_NOT_SUPPORTED;
+#endif
 }
 
 hss_result_t hss_uart_write_byte(UART_HandleTypeDef *uart,
@@ -49,6 +59,7 @@ hss_result_t hss_uart_rs485_write(const hss_uart_rs485_config_t *config,
         return HSS_INVALID_ARGUMENT;
     }
 
+#ifdef HAL_UART_MODULE_ENABLED
     const bool has_de = config->de_port != NULL && config->de_pin != 0U;
     if (!has_de)
     {
@@ -83,4 +94,8 @@ hss_result_t hss_uart_rs485_write(const hss_uart_rs485_config_t *config,
     }
 
     return de_result;
+#else
+    (void)timeout_ms;
+    return HSS_NOT_SUPPORTED;
+#endif
 }

@@ -66,6 +66,7 @@ def init_functions(values: dict[str, str]) -> list[tuple[str, str]]:
     result: list[tuple[str, str]] = []
     for item in functions.split(","):
         parts = item.split("-")
-        if len(parts) >= 3:
+        # CubeMX can list virtual entries such as MX_CORTEX_M0+_Init.
+        if len(parts) >= 3 and re.fullmatch(r"[A-Za-z_]\w*", parts[1], re.ASCII):
             result.append((parts[1], parts[2]))
     return result

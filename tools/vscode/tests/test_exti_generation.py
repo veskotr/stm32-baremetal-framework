@@ -7,6 +7,28 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 class SharedExtiGenerationTests(unittest.TestCase):
+    def test_stm32c0_exti_groups_match_device_vectors(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            script = root / 'generate.cmake'
+            script.write_text(f'''set(HSS_FRAMEWORK_ROOT "{ROOT}")
+include("{ROOT}/cmake/hss_framework.cmake")
+set(BOARD_MCU_FAMILY stm32c0)
+set(BOARD_ROLE_EXTI_FIRST PA0)
+set(BOARD_ROLE_EXTI_SECOND PA3)
+set(BOARD_ROLE_EXTI_THIRD PA8)
+set(BOARD_ROLE_EXTI_FOURTH PA13)
+hss_write_board_roles_header(fixture INCLUDE_DIR IRQ_SOURCE)
+''')
+            subprocess.run(['cmake', '-P', str(script)], cwd=root, check=True, capture_output=True)
+            header = (root / 'hss_generated/fixture/hss_board_roles.h').read_text()
+            generated = (root / 'hss_generated/fixture/hss_board_irqs.c').read_text()
+            for group in ('0_1', '2_3', '4_15'):
+                self.assertIn(f'EXTI{group}_IRQn', header)
+                self.assertEqual(generated.count(f'void EXTI{group}_IRQHandler(void)'), 1)
+            for pin in (0, 3, 8, 13):
+                self.assertIn(f'HAL_GPIO_EXTI_IRQHandler(GPIO_PIN_{pin});', generated)
+
     def test_cubemx_handler_is_not_duplicated_when_it_uses_pin_labels(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

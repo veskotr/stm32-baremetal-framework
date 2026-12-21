@@ -57,7 +57,7 @@ include(FetchContent)
 FetchContent_Declare(
         hss_framework
         GIT_REPOSITORY https://github.com/veskotr/stm32-baremetal-framework.git
-        GIT_TAG v0.7.0
+        GIT_TAG v0.8.0
 )
 FetchContent_MakeAvailable(hss_framework)
 
@@ -311,6 +311,7 @@ Example firmware projects live in [`examples/`](./examples/):
 - `hello_blink`: copyable starter project for platform init plus status LED blink
 - `blue_pill_minimal`: Blue Pill smoke test with console/status LED
 - `stm32g0_minimal`: STM32G0 smoke test
+- `stm32c0_minimal`: STM32C011J6Mx (SO8N) smoke test
 - `eeprom_persistence_demo`: minimal flash persistence example using the EEPROM emulation helper
 - `blue_pill_modbus_slave`: first Modbus RTU slave example
 

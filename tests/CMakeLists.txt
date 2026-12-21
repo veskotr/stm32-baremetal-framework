@@ -32,6 +32,14 @@ hss_add_host_integration_test(hss_spi_host_tests
         hss_hal_host
 )
 
+hss_add_host_integration_test(hss_uart_disabled_host_tests
+        SOURCES
+        integration/test_hss_uart_disabled_host.c
+        ${HSS_FRAMEWORK_ROOT}/hal/src/uart.c
+        LIBRARIES
+        hss_hal_host
+)
+
 hss_add_host_integration_test(hss_watchdog_host_tests
         SOURCES
         integration/test_hss_watchdog_host.c

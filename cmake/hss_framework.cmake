@@ -174,7 +174,7 @@ endfunction()
 function(hss_exti_irq_for_pin OUT_HANDLER OUT_IRQN MCU_FAMILY PIN_NUMBER)
     string(TOLOWER "${MCU_FAMILY}" FAMILY)
 
-    if (FAMILY MATCHES "^stm32g0")
+    if (FAMILY MATCHES "^stm32(c0|g0)")
         if (PIN_NUMBER LESS 2)
             set(HANDLER "EXTI0_1_IRQHandler")
             set(IRQN "EXTI0_1_IRQn")

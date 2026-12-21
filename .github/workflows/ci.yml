@@ -53,3 +53,12 @@ jobs:
           -DCMAKE_BUILD_TYPE=Debug
       - name: Build STM32G0 example
         run: cmake --build build/examples/stm32g0_minimal
+      - name: Configure STM32C011J6 example
+        run: >
+          cmake -S examples/stm32c0_minimal
+          -B build/examples/stm32c0_minimal
+          -G Ninja
+          -DCMAKE_TOOLCHAIN_FILE=${{ github.workspace }}/cmake/arm-gcc-toolchain.cmake
+          -DCMAKE_BUILD_TYPE=Debug
+      - name: Build STM32C011J6 example
+        run: cmake --build build/examples/stm32c0_minimal
